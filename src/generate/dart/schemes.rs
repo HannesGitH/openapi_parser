@@ -1532,6 +1532,15 @@ class BEAM{}Model implements BEAMSerde {{
             // the backing map (hence never const).
             content.push_str(&format!("\n  {}({{\n", class_name));
             for prop in properties.iter() {
+                // The getter carries the property docs, but (unlike an eager
+                // `this.x` parameter) a plain named parameter doesn't inherit
+                // them, so repeat them here for call-site hovers.
+                for line in prop.doc_str.lines() {
+                    content.push_str(&format!(
+                        "    {}\n",
+                        line.strip_prefix('\t').unwrap_or(line)
+                    ));
+                }
                 content.push_str(&format!(
                     "    {}{}{} {},\n",
                     if !prop.nullable { "required " } else { "" },
