@@ -2240,3 +2240,46 @@ fn enum_and_union_conformity_errors() {
         "status-code response union",
     );
 }
+
+/// A `format: binary` property is emitted as `Uint8List`, which lives in
+/// `dart:typed_data`, so the class file must import it (in both modes).
+/// Classes without binary properties must not get the import.
+#[test]
+fn binary_property_imports_typed_data() {
+    let spec = r##"{
+        "openapi": "3.1.0",
+        "info": { "title": "t", "version": "0" },
+        "components": {
+            "schemas": {
+                "Upload": {
+                    "type": "object",
+                    "properties": {
+                        "data": { "type": "string", "format": "binary" }
+                    },
+                    "required": ["data"]
+                },
+                "Plain": {
+                    "type": "object",
+                    "properties": {
+                        "name": { "type": "string" }
+                    }
+                }
+            }
+        },
+        "paths": {}
+    }"##;
+    for files in [generate(spec), generate_lazy(spec)] {
+        let upload = file(&files, "schemes/Upload.dart");
+        assert_contains(upload, "Uint8List", "binary property is a Uint8List");
+        assert_contains(
+            upload,
+            "import 'dart:typed_data';",
+            "Uint8List needs dart:typed_data",
+        );
+        assert_not_contains(
+            file(&files, "schemes/Plain.dart"),
+            "import 'dart:typed_data';",
+            "no binary property, no typed_data import",
+        );
+    }
+}

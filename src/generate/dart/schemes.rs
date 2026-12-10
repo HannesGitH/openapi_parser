@@ -1269,6 +1269,9 @@ class BEAM{}Model implements BEAMSerde {{
         let mut properties: Vec<Property> = Vec::new();
 
         let mut extra_content = String::new();
+        // `Uint8List` (dart:typed_data) is only referenced when the type has
+        // at least one binary property.
+        let mut needs_typed_data = false;
 
         let sorted_props = {
             let mut props = product.iter().collect::<Vec<_>>();
@@ -1278,6 +1281,9 @@ class BEAM{}Model implements BEAMSerde {{
         for (p_name, iast) in sorted_props.iter() {
             let sanitized_p_name = sanitize(p_name);
             if let intermediate::IAST::Primitive(prim) = &iast {
+                if matches!(prim.value, intermediate::types::Primitive::Binary) {
+                    needs_typed_data = true;
+                }
                 let (prim_type, prim_data) = match &prim.value {
                     intermediate::types::Primitive::Enum(allowed_values) => {
                         let full_name = format!("{}_{}", name, sanitized_p_name);
@@ -1459,6 +1465,9 @@ class BEAM{}Model implements BEAMSerde {{
         });
         if needs_collection {
             content.push_str("import 'dart:collection';\n");
+        }
+        if needs_typed_data {
+            content.push_str("import 'dart:typed_data';\n");
         }
         content.push_str(&format!(
             "import '../{}utils/serde.dart';\n",
